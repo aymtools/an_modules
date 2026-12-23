@@ -1,3 +1,10 @@
+## 1.4.0
+
+* Added `isIntraModule` property to `Module` to skip asset bundle replacement for intra-app modules.
+* Fix Material deprecation warnings.
+* Improved and modularized unit test suite.
+* Updated documentation with recommendations for `an_modules_common` and Mason templates.
+
 ## 1.3.2
 
 * Fix Material deprecation warnings.
