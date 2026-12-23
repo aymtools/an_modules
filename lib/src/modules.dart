@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
 import 'material_support.dart';
 
@@ -69,6 +69,9 @@ abstract class Module {
   /// 模块名称
   String get name;
 
+  /// 是否是内部的模块也就是直接集成在container中的不需要替换asset资源
+  bool get isIntraModule;
+
   /// 必须依赖
   List<String> get requiredDependencies => [];
 
@@ -119,6 +122,7 @@ abstract class Module {
   /// - [initializerErrorBuilder] 初始化失败时如何处理
   factory Module({
     required String name,
+    bool isIntraModule = false,
     List<String>? requiredDependencies,
     List<String>? optionalDependencies,
     Map<String, MPageBuilder>? pages,
@@ -136,6 +140,7 @@ abstract class Module {
   }) =>
       _Module(
         name: name,
+        isIntraModule: isIntraModule,
         requiredDependencies: requiredDependencies,
         optionalDependencies: optionalDependencies,
         initializer: initializer,

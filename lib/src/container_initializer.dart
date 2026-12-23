@@ -70,7 +70,7 @@ extension on Module {
           if (wrapper != null) {
             pageContent = wrapper(pageContent);
           }
-          if (name.isNotEmpty) {
+          if (name.isNotEmpty && !isIntraModule) {
             pageContent = _ModuleAssetBundleManager(
               packageName: name,
               child: pageContent,

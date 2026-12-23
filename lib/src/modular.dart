@@ -3,6 +3,7 @@ part of 'modules.dart';
 class _Module implements Module {
   _Module({
     required this.name,
+    this.isIntraModule = false,
     List<String>? requiredDependencies,
     List<String>? optionalDependencies,
     this.initializer,
@@ -27,6 +28,9 @@ class _Module implements Module {
 
   @override
   final String name;
+
+  @override
+  final bool isIntraModule;
 
   @override
   final List<String> optionalDependencies;
