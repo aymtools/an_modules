@@ -25,101 +25,98 @@ part 'routes.dart';
 
 part 'widgets.dart';
 
-/// 路由页面
+/// 路由页面构建器签名，[arguments] 为 `RouteSettings.arguments`。
 typedef MPageBuilder = Widget Function(Object? arguments);
 
-/// 统一的路由页面的 wrapper  必须由 [MPageBuilder] 生成的 直接生成route的无效
+/// 统一的模块页面包装器签名，仅作用于由 [MPageBuilder] 生成的页面内容，不作用于直接生成的路由。
 typedef MPageWrapper = Widget Function(Widget pageContent);
 
-/// 直接定义路由信息 [pageContent] 继续由 [MPageBuilder] 提供
+/// 自定义 `PageRoute` 构建器签名，[pageContent] 仍由 [MPageBuilder] 提供。
 typedef MPageRouteBuilder<T> = PageRoute<T> Function(
     Object? arguments, Widget pageContent);
 
-/// 当前模块需要进行 ui 等待式的初始化 会插入在 生成 Navigator 之前
-/// [loading] 是加载时的 Widget 提供统一的样式
+/// 旧版 UI 阻塞式初始化器签名，会插入在生成 `Navigator` 之前。
+/// [loading] 为加载期间展示的统一占位 Widget。
 typedef MInitializer = Widget Function(Widget loading, Widget child);
 
-/// 简易快速初始化器 只支持同步初始化
+/// 旧版简易同步初始化器签名。
 typedef MSInitializer = void Function(BuildContext context);
 
-/// 路由解析器 返回 [null] 时，表示非当前模块内的路由 当前不关注
-/// 非常小心 注意死循环
-/// [context] 是通过ModulesInitializer获取的 非Navigator 或者 Route 相关的context 请勿使用相关功能
+/// 路由解析器签名；返回 `null` 表示当前模块不关心该路由。
+///
+/// 若返回新的 [RouteSettings]（名称、参数或类型变化），将重新执行全部解析器，请避免循环转换。
+/// [context] 来自挂载的 `ModuleContainerInitializer`，并非 `Navigator` 或 `Route` 上下文，请勿调用路由相关 API。
 typedef MRouteParser = RouteSettings? Function(
     BuildContext context, RouteSettings settings);
 
-/// page content widget 默认的 的路由生成器
+/// 默认页面路由生成器签名，用于将 [content] 包装为具体的 [PageRoute]。
 typedef MPageRouteGenerator<T> = PageRoute<T> Function(
     RouteSettings settings, Widget content);
 
-/// Modularization 模块抽象类
-/// - [name] 模块名称
-/// - [requiredDependencies] 必须依赖的模块
-/// - [optionalDependencies] 可选依赖的模块
-/// - [pages] 模块内所包含的页面信息
-/// - [pageWrapper] 对模块内的page 增加一个转换器可以统一的注入所需的 内容
-/// - [routes] 模块内所包含的路由页面信息
-/// - [routeParser] 路由解析器 所有模块都会被调用执行
-/// - [initializer] **已过时** 如果模块需要异步化的初始化 会串行执行 最晚执行
-/// - [simpleInitializer] **已过时** 简易初始化器 [initializerExecutor]存在时不会执行
-/// - [onceInitializer] **已过时**  单次快速初始化器 [initializerExecutor]存在时不会执行
-/// - [initializerExecutor] 可以以Future的定义一个函数进行初始化 会解析依赖关系 按照依赖自动排序执行
-/// - [initializerErrorBuilder] 定义初始化失败时如何处理 可选重试或拦截  为空时 忽略错误 继续执行后续的初始化
-abstract class Module {
-  /// 模块名称
+/// 业务模块声明抽象类。
+///
+/// 描述模块的依赖关系、页面/路由、初始化器与自定义扩展配置：
+/// - [name] 模块名称（同时作为非内置模块的 package 资源前缀）。
+/// - [requiredDependencies] 必选依赖模块名列表。
+/// - [optionalDependencies] 可选依赖模块名列表。
+/// - [pages] 模块内页面映射。
+/// - [pageWrapper] 模块级页面包装器（例如注入 ViewModel / Provider / Theme）。
+/// - [routes] 模块内自定义 `PageRoute` 构建器映射。
+/// - [routeParser] 路由解析器，路由解析时会对容器内所有模块的解析器依次调用。
+/// - [initializer] **已过时**：旧版 Widget 包装式初始化器。
+/// - [simpleInitializer] **已过时**：简易同步初始化器（配置 [initializerExecutor] 时忽略）。
+/// - [onceInitializer] **已过时**：单次同步初始化器（配置 [initializerExecutor] 时忽略）。
+/// - [initializerExecutor] 推荐的异步/同步初始化执行器，按拓扑依赖自动调度。
+/// - [initializerErrorBuilder] 初始化失败时的错误 UI 与重试/忽略控制器；为空时默认忽略错误继续执行。
+abstract final class Module {
+  /// 模块名称。
   String get name;
 
-  /// 是否是内部的模块也就是直接集成在container中的不需要替换asset资源
+  /// 是否为内置模块（直接集成在宿主容器内，不需要注入模块级 `AssetBundle` 资源隔离）。
   bool get isIntraModule;
 
-  /// 必须依赖
+  /// 必选依赖模块名列表。
   List<String> get requiredDependencies => [];
 
-  /// 可选依赖
+  /// 可选依赖模块名列表。
   List<String> get optionalDependencies => [];
 
-  /// 模块所有页面
+  /// 模块内注册的全部页面。
   Map<String, MPageBuilder> get pages;
 
-  /// 当前模块内的页面包装器
+  /// 当前模块内的统一页面包装器。
   MPageWrapper? get pageWrapper => null;
 
-  /// 模块内自定义路由页面
+  /// 模块内自定义的 `PageRoute` 构建器映射。
   Map<String, MPageRouteBuilder> get routes => {};
 
-  /// 模块初始化器
+  /// 旧版 Widget 包装式模块初始化器。
   MInitializer? get initializer;
 
-  /// 模块初始化器 简易版
+  /// 旧版简易同步初始化器。
   MSInitializer? get simpleInitializer;
 
-  /// 模块初始化器  只会调用一次
+  /// 旧版单次同步初始化器。
   MSInitializer? get onceInitializer;
 
-  /// 指定当前模块内的路由解析器 仅仅对[routes] 生效
+  /// 当前模块的路由解析器。
   MRouteParser? get routeParser => null;
 
-  /// 块初始化器，提供一个[FutureOr&lt;void>],
+  /// 模块初始化执行器，支持返回 `FutureOr<void>`。
   MInitializerExecutor? get initializerExecutor;
 
-  /// 未设置时为忽略错误 继续初始化
+  /// 初始化失败时的错误 UI 构建器；未设置时忽略错误并继续执行后续初始化。
   MInitializerErrorBuilder? get initializerErrorBuilder;
 
-  /// 模块的所有信息
-  /// - [name] packageName 会自动替换assets
-  /// - [requiredDependencies] 必须依赖的模块
-  /// - [optionalDependencies] 可选依赖的模块
-  /// - [pages] 模块内所包含的页面信息
-  /// - [pageWrapper] 对模块内的page 增加一个转换器可以统一的注入所需的 内容
-  /// - [routes] 模块内所包含的路由信息
-  /// - [routeParser] 模块内的路由解析器 执行路由解析时  所有模块都会被调用执行
-  /// - [initializer] **已过时** 如果模块需要异步化的初始化 会串行执行
-  /// - [simpleInitializer] **已过时** 模块简单的同步化的初始器 [initializerExecutor]存在时不会执行
-  /// - [onceInitializer] **已过时** 整个app内只会调用一次从初始化器 [initializerExecutor]存在时不会执行
-  /// - [initializerExecutor] 模块初始化器，提供一个[FutureOr&lt;void>],
-  /// 如果设置了 [initializerErrorBuilder] 的重试，则要允许重试执行。
-  /// 如果没有依赖则并行future 如果存在依赖，按照依赖顺序执行
-  /// - [initializerErrorBuilder] 初始化失败时如何处理
+  /// 创建一个默认不可变 [Module] 配置实例。
+  ///
+  /// - [name] packageName，用于非内置模块的 `assets/` 自动加前缀。
+  /// - [isIntraModule] 为 `true` 时跳过 `AssetBundle` 包装。
+  /// - [requiredDependencies] / [optionalDependencies] 依赖模块名列表。
+  /// - [pages] / [pageWrapper] / [routes] / [routeParser] 页面与路由配置。
+  /// - [initializer] / [simpleInitializer] / [onceInitializer] **已过时**。
+  /// - [initializerExecutor] 推荐的初始化执行器；若配置了 [initializerErrorBuilder] 的重试，需保证可重入。
+  /// - [otherConfigs] 自定义模块元数据映射。
   factory Module({
     required String name,
     bool isIntraModule = false,
@@ -155,14 +152,13 @@ abstract class Module {
         otherConfigs: otherConfigs ?? {},
       );
 
-  /// 注册一个模块
+  /// 将模块注册到指定 [containerId] 对应的容器中（默认注册到 `app` 根容器）。
   static void registerModule(
       {required Module module, String containerId = kAppContainerId}) {
     _ModuleContainer._getOrCreate(containerId).register(module);
   }
 
-  /// 注册一个子模块 不会自动合并到 app 中 需要自行管理 sub的处理
-  /// 已过时，使用 [registerModule] 指定 [containerId]
+  /// 注册子模块；已过时，请改用 [registerModule] 并指定 [containerId]。
   @Deprecated('use registerModule')
   static void registerSubModule(
       {required String subModuleName, required Module module}) {
@@ -170,76 +166,89 @@ abstract class Module {
     registerModule(module: module, containerId: subModuleName);
   }
 
-  /// 获取已注册是子模块的管理包
+  /// 获取已注册的子容器；已过时，请改用 [getModuleContainer]。
   @Deprecated('use getModuleContainer')
   static ModuleContainer? getSubModule(String subModuleName) =>
       getModuleContainer(subModuleName);
 
-  /// 获取已注册是子模块的管理包
+  /// 从全局注册表获取指定 [containerId] 的模块容器；不存在则返回 `null`。
   static ModuleContainer? getModuleContainer(String containerId) {
     return _ModuleContainer._getOrNull(containerId);
   }
 
-  /// 判断子模块是否已经注册
+  /// 判断子容器是否已注册；已过时，请改用 [hasModuleContainer]。
   @Deprecated('use hasModuleContainer')
   static bool hasSubModule(String subModuleName) =>
       hasModuleContainer(subModuleName);
 
-  /// 判断子模块是否已经注册
+  /// 判断指定 [containerId] 的模块容器是否已注册。
   static bool hasModuleContainer(String containerId) {
     return _ModuleContainer._hasContainer(containerId);
   }
 
-  /// 获取app的 模块化的配置 内容
+  /// 获取全局唯一的 `app` 根模块容器。
   static ModuleContainer get app => _app;
 }
 
-/// 保持旧版兼容 但是由于存在冲突的可能行较大 所以调整为从 [Module.app] 来获取
+/// 保持旧版兼容；推荐使用 [Module.app]。
 @Deprecated('use Module.app')
 ModuleContainer get app => _app;
 
-/// App（根）ModuleContainer 的 id
+/// `app`（根）`ModuleContainer` 的全局唯一标识。
 const String kAppContainerId = "app";
 
-/// 记录和管理模块合集
+/// 模块合集管理器，负责模块的 append-only 注册、依赖排序与路由工厂生成。
 abstract class ModuleContainer {
+  /// 当前容器唯一标识。
   String get id;
 
+  /// 向当前容器注册一个模块（仅在初始化前允许）。
   void register(Module module);
 
-  /// 是否存在 module
+  /// 判断当前容器是否已注册指定名称的模块。
   bool hasModule(String moduleName);
 
-  ///  设置默认的路由生成器
+  /// 设置默认的页面路由生成器。
   set pageRouteGenerator(MPageRouteGenerator generator);
 
-  /// 当无法使用[generateRouteFactory]时使用，将会无法自定义路由和路由解析拦截   模块页面生成器
+  /// 当无法使用 [generateRouteFactory] 时使用的简易页面路由表（不包含自定义路由和解析拦截）。
   Map<String, WidgetBuilder> get generateRouters;
 
-  /// 模块路由生成器
-  /// 使用这个时无需使用 [generateRouters] 内部已经包含
+  /// 获取模块路由生成器（已缓存闭包实例）；使用时无需再配置 [generateRouters]。
   RouteFactory get generateRouteFactory;
+
+  /// 创建绑定到指定 [navigatorKey] 的路由生成器，推荐在嵌套 [Navigator] 中使用。
+  ///
+  /// 每次执行路由解析时动态读取 `navigatorKey.currentContext`，
+  /// 以确保 `routeParser` 收到当前挂载点对应的 [BuildContext]。
+  RouteFactory generateRouteFactoryOf(GlobalKey<NavigatorState> navigatorKey);
 
   ModuleContainer._();
 
+  /// 旧版构造方法，仅用于向后兼容；对 `app` 与 `core` 返回全局单例。
   @Deprecated('will remove')
-  factory ModuleContainer({String id = kAppContainerId}) =>
-      _ModuleContainer._(id: id);
+  factory ModuleContainer({String id = kAppContainerId}) {
+    if (id == kAppContainerId) return _app;
+    if (id == kCoreContainerId) return _core;
+    return _ModuleContainer._(id: id);
+  }
 
-  /// 保持兼容性
+  /// 保持旧版 API 兼容，等价于 [register]。
   void registerModule(Module module) => register(module);
 
+  /// 设置当前容器的父容器 id（仅允许在初始化前设置一次）。
   set parentContainerId(String containerId);
 
-  /// 获取所有的已注册模块名字，须在初始化之后
+  /// 获取按拓扑排序后的已注册模块名列表（需在容器初始化完成后调用）。
   List<String> getModulesNames();
 
-  /// 获取模块提供的其他配置内容 ，须在初始化之后
+  /// 获取指定模块的扩展配置 `otherConfigs`（需在容器初始化完成后调用）。
   Map<String, Object?> getModuleOtherConfigs(String moduleName);
 }
 
+/// 跨模块提取与转换 `otherConfigs` 的便捷扩展方法。
 extension ModuleContainerModulesOtherConfigByKeyExt on ModuleContainer {
-  /// 根据key筛选当前注册的模块中的附属配置信息
+  /// 根据 [key] 筛选当前容器所有已注册模块中的附属配置值列表。
   List<T> getAllModulesOtherConfigByKey<T>(
     String key, {
     T Function(Map<String, dynamic>)? mapConvert,
@@ -251,7 +260,7 @@ extension ModuleContainerModulesOtherConfigByKeyExt on ModuleContainer {
           .map((e) => e.configs)
           .toList();
 
-  /// 根据key筛选当前注册的模块中的附属配置信息
+  /// 根据 [key] 筛选当前容器所有已注册模块中的附属配置，并附带所属 `moduleName`。
   List<({String moduleName, T configs})> getAllModulesOtherConfigByKey2<T>(
     String key, {
     T Function(Map<String, dynamic>)? mapConvert,
